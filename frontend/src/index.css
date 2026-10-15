@@ -1,0 +1,112 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --paper: 247 244 238;
+    --surface: 255 253 249;
+    --sunken: 239 234 225;
+    --ink: 28 30 33;
+    --muted: 110 106 99;
+    --line: 226 220 208;
+    --accent: 31 95 74;
+    --accent-soft: 223 236 228;
+    --on-accent: 250 248 243;
+    --marker: 244 196 82;
+    --danger: 176 58 46;
+    color-scheme: light;
+  }
+
+  .dark {
+    --paper: 19 21 20;
+    --surface: 27 30 29;
+    --sunken: 35 39 37;
+    --ink: 234 230 221;
+    --muted: 152 149 141;
+    --line: 50 55 53;
+    --accent: 116 194 160;
+    --accent-soft: 30 52 44;
+    --on-accent: 16 26 22;
+    --marker: 222 176 74;
+    --danger: 232 120 104;
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    @apply bg-marker/40;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-accent text-on-accent hover:bg-accent/90;
+  }
+  .btn-ghost {
+    @apply btn text-muted hover:bg-sunken hover:text-ink;
+  }
+  .icon-btn {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50;
+  }
+  .field {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
+  }
+  .eyebrow {
+    @apply font-mono text-[11px] uppercase tracking-[0.12em] text-muted;
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line)) transparent;
+  }
+}
+
+/* Answer typography */
+.prose-answer {
+  @apply text-[15px] leading-7;
+}
+.prose-answer p {
+  @apply my-2 first:mt-0 last:mb-0;
+}
+.prose-answer ul {
+  @apply my-2 list-disc pl-5;
+}
+.prose-answer ol {
+  @apply my-2 list-decimal pl-5;
+}
+.prose-answer li {
+  @apply my-1;
+}
+.prose-answer strong {
+  @apply font-semibold;
+}
+.prose-answer h1,
+.prose-answer h2,
+.prose-answer h3 {
+  @apply mb-1 mt-4 font-serif text-lg font-semibold first:mt-0;
+}
+.prose-answer blockquote {
+  @apply my-3 border-l-2 border-marker pl-3 italic text-muted;
+}
+.prose-answer code {
+  @apply rounded bg-sunken px-1 py-0.5 font-mono text-[13px];
+}
+.prose-answer table {
+  @apply my-3 w-full border-collapse text-sm;
+}
+.prose-answer th,
+.prose-answer td {
+  @apply border border-line px-2 py-1 text-left;
+}

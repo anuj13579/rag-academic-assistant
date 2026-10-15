@@ -1,0 +1,24 @@
+# Secrets
+.env
+*.env
+!.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.ruff_cache/
+
+# Data
+backend/chroma_data/
+
+# Node
+node_modules/
+frontend/dist/
+
+# OS / logs
+*.log
+.DS_Store
+Thumbs.db
