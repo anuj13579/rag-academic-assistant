@@ -74,6 +74,18 @@ In development, the Vite server proxies `/api/*` to the backend at `http://127.0
 | GET    | `/collection/{name}/documents` | PDFs and chunk counts in a collection |
 | DELETE | `/collection/{name}` | Delete a collection |
 
+## Evaluation
+
+`backend/eval/` benchmarks **retrieval accuracy** (hit@k, recall@k, MRR, nDCG for dense, BM25, hybrid and hybrid + rerank), **citation correctness** (whether cited chunks were given to the model and actually support the claim) and **unsupported claims** (the share of answer claims not backed by retrieved text, checked by an LLM judge). It also tests whether the model declines questions the documents don't answer.
+
+```bash
+cd backend
+python -m eval.build_dataset --collection paper-4   # draft questions, then review them
+python -m eval.run --collection paper-4             # writes eval/results/<run>/report.md
+```
+
+See [backend/eval/README.md](backend/eval/README.md) for the benchmark format and metric definitions.
+
 ## Project structure
 
 ```
@@ -85,6 +97,7 @@ backend/
   retrieval/chroma_client.py, hybrid_retriever.py
   generation/llm_client.py
   models/schemas.py
+  eval/                    Benchmark: build_dataset.py, run.py, metrics, judge, datasets/
 frontend/
   src/App.jsx              State and layout
   src/components/          Sidebar, ChatPanel, Message, EvidencePanel, SourceCard, UploadDialog, Welcome

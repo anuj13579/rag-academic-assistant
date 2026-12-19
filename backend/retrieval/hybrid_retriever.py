@@ -8,6 +8,7 @@ from config import settings
 
 RRF_K = 60
 CANDIDATES = 20
+MODES = ("dense", "bm25", "hybrid", "hybrid_rerank")
 
 _reranker: Optional[CrossEncoder] = None
 
@@ -61,41 +62,70 @@ class HybridRetriever:
         )
         return len(self.bm25_docs)
 
-    def retrieve(self, query: str, top_k: int = 5) -> List[Dict]:
+    def retrieve(self, query: str, top_k: int = 5, mode: str = "hybrid_rerank") -> List[Dict]:
+        """Return the top_k chunks for a query.
+
+        mode selects the pipeline stage, so the evaluation can compare them:
+          dense          embedding search only
+          bm25           keyword search only
+          hybrid         dense + BM25 fused with RRF
+          hybrid_rerank  hybrid, then cross-encoder rerank (what /query uses)
+        """
+        if mode not in MODES:
+            raise ValueError(f"Unknown retrieval mode '{mode}'. Use one of {MODES}")
         if self.bm25 is None:
             return []
 
-        n = min(CANDIDATES, len(self.bm25_docs))
-        qvec = self.embedder.embed_query(query)
-        dense = self.collection.query(query_embeddings=[qvec], n_results=n)
-
-        bm25_scores = self.bm25.get_scores(query.split())
-        bm25_idx = np.argsort(bm25_scores)[::-1][:n]
-
-        scores: Dict[str, float] = {}
-        docs_map: Dict[str, Dict] = {}
-
-        for rank, (did, doc, meta) in enumerate(
-            zip(dense["ids"][0], dense["documents"][0], dense["metadatas"][0])
-        ):
-            scores[did] = scores.get(did, 0) + 1 / (RRF_K + rank)
-            docs_map[did] = {"text": doc, "metadata": meta}
-
-        for rank, idx in enumerate(bm25_idx):
-            c = self.bm25_docs[idx]
-            scores[c["id"]] = scores.get(c["id"], 0) + 1 / (RRF_K + rank)
-            docs_map.setdefault(c["id"], {"text": c["text"], "metadata": c["metadata"]})
-
-        fused = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:CANDIDATES]
-        candidates = [docs_map[did] for did, _ in fused]
-
-        ce_scores = self.reranker.predict([[query, c["text"]] for c in candidates])
-        ranked = sorted(zip(candidates, ce_scores), key=lambda x: x[1], reverse=True)
+        n = min(max(CANDIDATES, top_k), len(self.bm25_docs))
+        if mode == "dense":
+            ranked = self._dense(query, n)
+        elif mode == "bm25":
+            ranked = self._sparse(query, n)
+        else:
+            ranked = self._rrf(self._dense(query, n), self._sparse(query, n))
+            if mode == "hybrid_rerank":
+                ranked = self._rerank(query, ranked)
 
         return [
-            {"text": d["text"], "metadata": d["metadata"], "score": float(s)}
-            for d, s in ranked[:top_k]
+            {"id": d["id"], "text": d["text"], "metadata": d["metadata"], "score": float(d["score"])}
+            for d in ranked[:top_k]
         ]
+
+    def _dense(self, query: str, n: int) -> List[Dict]:
+        res = self.collection.query(
+            query_embeddings=[self.embedder.embed_query(query)], n_results=n
+        )
+        return [
+            {"id": i, "text": doc, "metadata": meta, "score": 1 - dist}
+            for i, doc, meta, dist in zip(
+                res["ids"][0], res["documents"][0], res["metadatas"][0], res["distances"][0]
+            )
+        ]
+
+    def _sparse(self, query: str, n: int) -> List[Dict]:
+        scores = self.bm25.get_scores(query.split())
+        return [
+            {**self.bm25_docs[i], "score": float(scores[i])}
+            for i in np.argsort(scores)[::-1][:n]
+        ]
+
+    @staticmethod
+    def _rrf(*rankings: List[Dict]) -> List[Dict]:
+        scores: Dict[str, float] = {}
+        docs: Dict[str, Dict] = {}
+        for ranking in rankings:
+            for rank, d in enumerate(ranking):
+                scores[d["id"]] = scores.get(d["id"], 0) + 1 / (RRF_K + rank)
+                docs.setdefault(d["id"], d)
+        fused = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:CANDIDATES]
+        return [{**docs[i], "score": s} for i, s in fused]
+
+    def _rerank(self, query: str, candidates: List[Dict]) -> List[Dict]:
+        if not candidates:
+            return []
+        ce_scores = self.reranker.predict([[query, c["text"]] for c in candidates])
+        ranked = sorted(zip(candidates, ce_scores), key=lambda x: x[1], reverse=True)
+        return [{**c, "score": float(s)} for c, s in ranked]
 
     def documents(self) -> List[Dict]:
         counts: Dict[str, int] = {}
