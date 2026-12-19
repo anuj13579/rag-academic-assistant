@@ -13,6 +13,7 @@ __pycache__/
 
 # Data
 backend/chroma_data/
+backend/eval/results/
 
 # Node
 node_modules/
